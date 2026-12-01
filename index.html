@@ -499,7 +499,7 @@ function restaurantApp(){
   /* address search (Nominatim, on demand only) */
   async function search(){
     unlockAudio();
-    const q=$('#fAddr').value.trim();if(q.length<3){toast('הקלידו כתובת מלאה',true);return;}
+    const q=$('#fAddr').value.trim().replace(/(^|[\s,])ת["״']?א(?=$|[\s,])/g,'$1תל אביב');if(q.length<3){toast('הקלידו כתובת מלאה',true);return;}
     $('#fSearch').textContent='…';
     try{
       const num=(q.match(/\d+[א-ת]?/)||[])[0];
@@ -514,7 +514,11 @@ function restaurantApp(){
       const sameCity=(x,C)=>!C||!x.address.city||skel(x.address.city).includes(skel(cityName(C)).split(' ')[0]||'#');
       // all three at once: the map as typed, the forgiving map, and the official street list
       const [nr,pr,sg]=await Promise.all([nomi(q),photon(q),rpc('r_street_suggest',{t:TOKEN,q}).catch(()=>[])]);
-      const best=(sg||[]).filter(x=>x.score>=0.6)[0];
+      // the official list may be missing a street in the typed city: never let it pull the search to the same street in another city
+      const CITY_NAMES=['תל אביב','רמת השרון','הרצליה','רעננה','כפר סבא','הוד השרון','רמת גן','גבעתיים','פתח תקווה','חולון','בת ים','בני ברק','ראשון לציון','נתניה','כפר שמריהו'];
+      const flat=x=>(x||'').replace(/[-־,]/g,' ').replace(/\s+/g,' ');
+      const typedCity=CITY_NAMES.find(c=>flat(q).includes(c));
+      const best=(sg||[]).filter(x=>x.score>=0.6&&(!typedCity||flat(x.city).includes(typedCity)))[0];
       let res=[...nr.filter(r=>r.address&&(r.address.road||r.address.city||r.address.town)),...pr.filter(r=>r.address.road)];
       if(best){
         // the official list knows the street: keep map results on that street, else look it up by its official name
