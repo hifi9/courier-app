@@ -428,6 +428,40 @@ function courierApp(){
   }
   enablePush(false).then(ok=>{S.pushOn=ok;if(ok){S.viewKey=null;render();}});
   poll();
+  welcomeIfNeeded();
+  /* first-run onboarding: name + phone are required before the courier can work */
+  async function welcomeIfNeeded(){
+    let p;try{p=await rpc('c_profile_get',{t:TOKEN});}catch(e){return;}
+    const generic=!p.name||/^שליח \d+$/.test(p.name.trim());
+    if(!generic&&p.phone)return;
+    const w=document.createElement('div');w.id='welcome';
+    w.style.cssText='position:fixed;inset:0;z-index:9999;background:var(--bg,#0d1628);overflow:auto;display:flex;justify-content:center;padding:28px 20px';
+    w.innerHTML=`<div style="max-width:380px;width:100%;display:flex;flex-direction:column;gap:14px;color:#fff;font-family:Heebo,sans-serif">
+      <div style="text-align:center;font-size:40px">🛵</div>
+      <div style="text-align:center;font-size:24px;font-weight:800">ברוכים הבאים לצוות</div>
+      <div style="text-align:center;color:#b8c3d9;font-size:16px;line-height:1.5">קליל ואינטואיטיבי. רק שם וטלפון, ומתחילים.</div>
+      <div style="background:#fff;border-radius:18px;padding:16px;display:flex;flex-direction:column;gap:6px;color:var(--ink,#0d1628)">
+        <label class="lbl" for="wName">שם</label><input class="inp" id="wName" autocomplete="name" value="${generic?'':esc(p.name||'')}">
+        <label class="lbl" for="wPhone">טלפון</label><input class="inp" id="wPhone" inputmode="tel" autocomplete="tel" placeholder="050-0000000" value="${esc(p.phone||'')}">
+        <div style="font-size:13px;color:#64748b">העסק רואה את השם והטלפון כדי לתאם איתך משלוחים.</div>
+      </div>
+      <div style="display:flex;flex-direction:column;gap:8px;font-size:15px;line-height:1.45;color:#dbe3f0">
+        <div>📲 <b>התקנה:</b> באייפון שיתוף ← הוספה למסך הבית. באנדרואיד ⋮ ← התקנת אפליקציה.</div>
+        <div>🔔 <b>התראות:</b> מאשרים כשמתבקש, כדי לקבל הזמנות גם כשהאפליקציה סגורה.</div>
+        <div>✅ <b>עבודה:</b> מחליקים "להתחבר", מקבלים הזמנה, ומעדכנים שלב אחרי שלב עד "נמסר".</div>
+      </div>
+      <button class="bookbtn" id="wGo">מתחילים</button></div>`;
+    document.body.appendChild(w);
+    $('#wGo').onclick=async()=>{
+      const name=$('#wName').value.trim(),phone=$('#wPhone').value.replace(/[^0-9]/g,'');
+      if(name.length<2||/^שליח \d+$/.test(name)){toast('צריך למלא שם',true);return;}
+      if(!/^05\d{8}$/.test(phone)){toast('מספר טלפון נייד לא תקין',true);return;}
+      $('#wGo').disabled=true;
+      try{await rpc('c_profile_set',{t:TOKEN,p_name:name,p_phone:phone.slice(0,3)+'-'+phone.slice(3),p_vehicle:p.vehicle||'אופניים חשמליים',p_business_name:p.business_name||'',p_business_number:p.business_number||'',p_pay_link:p.pay_link||''});
+        w.remove();toast('נשמר · אפשר להתחבר');poll();}
+      catch(e){toast(e.message,true);$('#wGo').disabled=false;}
+    };
+  }
 }
 
 /* ================================================================ */
@@ -734,7 +768,7 @@ async function joinFlow(code){
   $('#app').innerHTML=`<div class="gate"><div style="max-width:340px">
     ${okLogo(info.logo)?`<img src="${info.logo}" alt="" style="max-height:64px;max-width:200px;background:#fff;border-radius:14px;padding:8px">`:'<div style="font-size:44px">🛵</div>'}
     <div style="color:#fff;font-size:22px;font-weight:800;margin:14px 0 6px">הצטרפות לצוות השליחים של ${esc(info.name)}</div>
-    <div>תקבלו ממנו משלוחים באפליקציית Super Courier. בלי הרשמה · את השם והטלפון ממלאים אחר כך בפרופיל.</div>
+    <div>תקבלו ממנו משלוחים באפליקציית Super Courier. בלי הרשמה · רק שם וטלפון בכניסה הראשונה.</div>
     ${had?'<div style="margin-top:10px;color:#fbbf24;font-size:15px">במכשיר הזה כבר מחובר שליח. הצטרפות תיצור חשבון שליח חדש במקומו.</div>':''}
     <button class="bookbtn" id="joinBtn" style="margin-top:18px">הצטרפות</button></div></div>`;
   $('#joinBtn').onclick=async()=>{$('#joinBtn').disabled=true;
