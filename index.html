@@ -118,6 +118,20 @@ const HOME=[32.1466,34.8394];
 const $=s=>document.querySelector(s);
 const ils=n=>'₪'+Number(n||0).toFixed(2);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+
+/* install-to-home-screen helpers */
+let BIP=null;window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();BIP=e;document.querySelectorAll('[data-bip]').forEach(b=>b.style.display=b.tagName==='SPAN'?'inline':'block');});
+const IS_IOS=/iPhone|iPad|iPod/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
+const IS_AND=/Android/i.test(navigator.userAgent);
+const STANDALONE=()=>matchMedia('(display-mode: standalone)').matches||navigator.standalone===true;
+function installHTML(){
+  if(STANDALONE())return '<div>✅ <b>האפליקציה מותקנת</b> במסך הבית.</div>';
+  if(IS_IOS){const safari=/Safari/.test(navigator.userAgent)&&!/CriOS|FxiOS|EdgiOS/.test(navigator.userAgent);
+    return '<div>📲 <b>התקנה באייפון:</b> לוחצים על כפתור השיתוף <span style="display:inline-block;border:1.5px solid currentColor;border-radius:6px;padding:0 5px;font-weight:800">⬆︎</span> בתחתית המסך, גוללים ובוחרים <b>"הוספה למסך הבית"</b>.'+(safari?'':'<br><span style="color:#fbbf24">פתחו את הקישור בספארי: רק שם אפשר להתקין.</span>')+'</div>';}
+  if(IS_AND)return '<div>📲 <b>התקנה:</b> <button data-bip class="bookbtn" style="display:'+(BIP?'block':'none')+';height:48px;font-size:17px;margin:8px 0;background:#fff;color:#0d1628">התקנה למסך הבית</button><span data-bip style="display:'+(BIP?'inline':'none')+'">או: </span>תפריט ⋮ למעלה ← <b>"התקנת אפליקציה"</b> / "הוספה למסך הבית".</div>';
+  return '<div>📲 <b>התקנה:</b> פותחים את הקישור בטלפון. באייפון: שיתוף ← הוספה למסך הבית. באנדרואיד: ⋮ ← התקנת אפליקציה.</div>';
+}
+function wireInstall(root){root.querySelectorAll('button[data-bip]').forEach(b=>b.onclick=async()=>{if(!BIP)return;BIP.prompt();try{await BIP.userChoice;}catch(e){}BIP=null;root.querySelectorAll('[data-bip]').forEach(x=>x.style.display='none');});}
 let tt;function toast(m,err){const t=$('#toast');t.textContent=m;t.classList.toggle('err',!!err);t.classList.add('show');clearTimeout(tt);tt=setTimeout(()=>t.classList.remove('show'),2600);}
 const ERR={profile_required:'צריך למלא שם וטלפון לפני שמתחילים',closed_today:'היום אין שליחים זמינים · נחזור מחר',bad_token:'הקישור לא תקין',taken:'ההזמנה כבר נלקחה',already_busy:'יש לך כבר משלוח פעיל',address_required:'צריך לבחור כתובת מהרשימה',too_far:'הכתובת רחוקה מדי',not_found:'ההזמנה לא נמצאה',bad_state:'שלב לא תקין'};
 async function rpc(fn,args){
@@ -456,12 +470,12 @@ function courierApp(){
         <div style="font-size:13px;color:#64748b">העסק רואה את השם והטלפון כדי לתאם איתך משלוחים.</div>
       </div>
       <div style="display:flex;flex-direction:column;gap:8px;font-size:15px;line-height:1.45;color:#dbe3f0">
-        <div>📲 <b>התקנה:</b> באייפון שיתוף ← הוספה למסך הבית. באנדרואיד ⋮ ← התקנת אפליקציה.</div>
+        ${installHTML()}
         <div>🔔 <b>התראות:</b> מאשרים כשמתבקש, כדי לקבל הזמנות גם כשהאפליקציה סגורה.</div>
         <div>✅ <b>עבודה:</b> מחליקים "להתחבר", מקבלים הזמנה, ומעדכנים שלב אחרי שלב עד "נמסר".</div>
       </div>
       <button class="bookbtn" id="wGo">מתחילים</button></div>`;
-    document.body.appendChild(w);
+    document.body.appendChild(w);wireInstall(w);
     $('#wGo').onclick=async()=>{
       const name=$('#wName').value.trim(),phone=$('#wPhone').value.replace(/[^0-9]/g,'');
       if(name.length<2||/^שליח \d+$/.test(name)){toast('צריך למלא שם',true);return;}
@@ -778,7 +792,7 @@ async function joinFlow(code){
   $('#app').innerHTML=`<div class="gate"><div style="max-width:340px">
     ${okLogo(info.logo)?`<img src="${info.logo}" alt="" style="max-height:64px;max-width:200px;background:#fff;border-radius:14px;padding:8px">`:'<div style="font-size:44px">🛵</div>'}
     <div style="color:#fff;font-size:22px;font-weight:800;margin:14px 0 6px">הצטרפות לצוות השליחים של ${esc(info.name)}</div>
-    <div>תקבלו ממנו משלוחים באפליקציית Super Courier. בלי הרשמה · רק שם וטלפון בכניסה הראשונה.</div>
+    <div>תקבלו ממנו משלוחים באפליקציית Super Courier. בלי הרשמה · בשלב הבא: שם, טלפון והתקנה למסך הבית.</div>
     ${had?'<div style="margin-top:10px;color:#fbbf24;font-size:15px">במכשיר הזה כבר מחובר שליח. הצטרפות תיצור חשבון שליח חדש במקומו.</div>':''}
     <button class="bookbtn" id="joinBtn" style="margin-top:18px">הצטרפות</button></div></div>`;
   $('#joinBtn').onclick=async()=>{$('#joinBtn').disabled=true;
