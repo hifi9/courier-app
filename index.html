@@ -694,12 +694,15 @@ function restaurantApp(){
       btn.disabled=false;};
   }
   async function openTeam(){
-    const url='https://supercourier.pages.dev/?j='+encodeURIComponent(me.join_code||'');
-    const msg=`הצטרפות לצוות השליחים של ${me.name} באפליקציית Super Courier:\n${url}`;
     sheet(`<div class="t1" style="font-size:20px;margin-bottom:10px">הצוות שלי</div><div id="teamList" class="t2">טוען…</div>
       <button class="bookbtn" id="addCour" style="margin-top:16px;height:50px;font-size:18px">➕ הוספת שליח</button>
-      <div class="t2" style="font-size:13px;margin-top:8px">שולחים לשליח קישור · הוא לוחץ ומצטרף לצוות שלכם מיד, בלי הרשמה</div>`);
+      <div class="t2" style="font-size:13px;margin-top:8px">כל לחיצה יוצרת קישור חד-פעמי לשליח אחד · הוא לוחץ, מצטרף ומתקין, בלי הרשמה</div>`);
     $('#addCour').onclick=async()=>{
+      const b=$('#addCour');b.disabled=true;let code;
+      try{code=await rpc('r_invite',{t:TOKEN});}catch(e){toast(e.message,true);b.disabled=false;return;}
+      b.disabled=false;
+      const url='https://supercourier.pages.dev/join.html?i='+encodeURIComponent(code);
+      const msg=`הצטרפות לצוות השליחים של ${me.name} באפליקציית Super Courier (קישור אישי, לשימוש אחד):\n${url}`;
       if(navigator.share){try{await navigator.share({title:'Super Courier',text:msg});return;}catch(e){if(e.name==='AbortError')return;}}
       location.href='https://wa.me/?text='+encodeURIComponent(msg);};
     try{const T=await rpc('r_team',{t:TOKEN});
