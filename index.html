@@ -119,11 +119,11 @@ const $=s=>document.querySelector(s);
 const ils=n=>'₪'+Number(n||0).toFixed(2);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 let tt;function toast(m,err){const t=$('#toast');t.textContent=m;t.classList.toggle('err',!!err);t.classList.add('show');clearTimeout(tt);tt=setTimeout(()=>t.classList.remove('show'),2600);}
-const ERR={closed_today:'היום אין שליחים זמינים · נחזור מחר',bad_token:'הקישור לא תקין',taken:'ההזמנה כבר נלקחה',already_busy:'יש לך כבר משלוח פעיל',address_required:'צריך לבחור כתובת מהרשימה',too_far:'הכתובת רחוקה מדי',not_found:'ההזמנה לא נמצאה',bad_state:'שלב לא תקין'};
+const ERR={profile_required:'צריך למלא שם וטלפון לפני שמתחילים',closed_today:'היום אין שליחים זמינים · נחזור מחר',bad_token:'הקישור לא תקין',taken:'ההזמנה כבר נלקחה',already_busy:'יש לך כבר משלוח פעיל',address_required:'צריך לבחור כתובת מהרשימה',too_far:'הכתובת רחוקה מדי',not_found:'ההזמנה לא נמצאה',bad_state:'שלב לא תקין'};
 async function rpc(fn,args){
   const r=await fetch(`${SB_URL}/rest/v1/rpc/${fn}`,{method:'POST',headers:{apikey:SB_KEY,'Content-Type':'application/json'},body:JSON.stringify(args)});
   const j=await r.json().catch(()=>null);
-  if(!r.ok){const m=(j&&j.message)||('שגיאה '+r.status);const e=new Error(ERR[m]||m);e.code=m;throw e;}
+  if(!r.ok){const m=(j&&j.message)||('שגיאה '+r.status);if(m==='profile_required'&&window.__welcome)window.__welcome();const e=new Error(ERR[m]||m);e.code=m;throw e;}
   return j;
 }
 const VAPID='BLavb4ymolI1BVSgt6prpOwW_CRfHz1RtaTBry9xCatmzHcDb5VHBJKJ-2m69rx3dXLzhEkdZZyt4hUmbzyOQ2Y';
@@ -428,9 +428,11 @@ function courierApp(){
   }
   enablePush(false).then(ok=>{S.pushOn=ok;if(ok){S.viewKey=null;render();}});
   poll();
+  window.__welcome=welcomeIfNeeded;
   welcomeIfNeeded();
   /* first-run onboarding: name + phone are required before the courier can work */
   async function welcomeIfNeeded(){
+    if(document.getElementById('welcome'))return;
     let p;try{p=await rpc('c_profile_get',{t:TOKEN});}catch(e){return;}
     const generic=!p.name||/^שליח \d+$/.test(p.name.trim());
     if(!generic&&p.phone)return;
