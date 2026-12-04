@@ -693,6 +693,45 @@ function restaurantApp(){
       }catch(e){toast(e.message,true);}
       btn.disabled=false;};
   }
+  /* first-run onboarding for the business: a few swipeable cards, shown once per phone */
+  function bizWelcome(){
+    const key='r_onb1_'+TOKEN.slice(0,12);
+    try{if(localStorage.getItem(key))return;}catch(e){return;}
+    const team=!!(me.settings&&me.settings.team_ui),win=!!(me.settings&&me.settings.default_windows);
+    const cards=[
+      {e:'📲',h:`האפליקציה של ${esc(me.name)}`,b:`כאן מזמינים שליח בכמה שניות. כדאי להתקין אותה למסך הבית, כמו כל אפליקציה.<div style="margin-top:12px;text-align:right;font-size:15px;line-height:1.5">${installHTML()}</div>`},
+      {e:'📍',h:'מזמינים שליח',b:`<div style="text-align:right;display:flex;flex-direction:column;gap:10px;font-size:16px;line-height:1.5">
+        <div>✍️ <b>כתובת:</b> מקלידים כמו שהיא. תיקון חכם מול מאגר הרחובות הרשמי, גם עם טעות.</div>
+        <div>⭐ <b>לקוחות קבועים:</b> כתובת שכבר שלחתם אליה נשמרת. נגיעה, וכל הפרטים מתמלאים.</div>
+        <div>⏱ <b>זמן:</b> מוכן עכשיו${win?', או חלון זמן להיום':''}. לוחצים "הזמן שליח" וזהו.</div></div>`},
+      ...(team?[{e:'🛵',h:'הצוות שלכם',b:`<div style="text-align:right;display:flex;flex-direction:column;gap:10px;font-size:16px;line-height:1.5">
+        <div>"הצוות שלי" ← <b>"➕ הוספת שליח"</b> יוצר קישור אישי חד-פעמי. שולחים אותו לשליח בוואטסאפ.</div>
+        <div>השליח מצטרף, ממלא שם וטלפון ומתקין. רק השליחים שלכם מקבלים את ההזמנות שלכם.</div></div>`}]:[]),
+      {e:'🔒',h:'רואים אותו בדרך',b:`<div style="text-align:right;display:flex;flex-direction:column;gap:10px;font-size:16px;line-height:1.5">
+        <div>רואים את השליח על המפה <b>רק בזמן משלוח פעיל</b>. כשהמשלוח מסתיים, המיקום שלו נשאר פרטי.</div>
+        <div>✅ בסוף כל משלוח מתקבל אישור מסירה. מושאר ליד הדלת? באישורכם, השליח מצלם איפה.</div></div>`}
+    ];
+    let i=0;const w=document.createElement('div');w.id='bizWelcome';
+    w.style.cssText='position:fixed;inset:0;z-index:9999;background:#0d1628;display:flex;justify-content:center;padding:24px 20px;overflow:auto';
+    const draw=()=>{const c=cards[i],last=i===cards.length-1;
+      w.innerHTML=`<div style="max-width:380px;width:100%;display:flex;flex-direction:column;gap:16px;color:#fff;font-family:Heebo,sans-serif;min-height:100%">
+        <div style="display:flex;justify-content:space-between;align-items:center"><div style="display:flex;gap:6px">${cards.map((_,k)=>`<span style="height:6px;border-radius:3px;width:${k===i?20:6}px;background:${k===i?'#f97316':'#334155'}"></span>`).join('')}</div>
+          ${last?'':'<button id="bwSkip" style="background:none;border:0;color:#94a3b8;font:600 15px Heebo,sans-serif;padding:8px">דלג</button>'}</div>
+        <div style="flex:1;display:flex;flex-direction:column;justify-content:center;gap:14px;text-align:center">
+          <div style="font-size:52px">${c.e}</div><div style="font-size:26px;font-weight:800">${c.h}</div>
+          <div style="color:#dbe3f0;font-size:16px;line-height:1.55">${c.b}</div></div>
+        <div style="display:flex;gap:10px">${i?'<button id="bwBack" class="bookbtn" style="flex:1;background:#1e293b">הקודם</button>':''}
+          <button id="bwNext" class="bookbtn" style="flex:2">${last?'מתחילים':'הבא'}</button></div></div>`;
+      wireInstall(w);
+      const done=()=>{try{localStorage.setItem(key,'1');}catch(e){}w.remove();};
+      $('#bwNext').onclick=()=>{if(last)done();else{i++;draw();}};
+      if($('#bwBack'))$('#bwBack').onclick=()=>{i--;draw();};
+      if($('#bwSkip'))$('#bwSkip').onclick=done;};
+    let x0=null;w.addEventListener('touchstart',e=>{x0=e.touches[0].clientX;},{passive:true});
+    w.addEventListener('touchend',e=>{if(x0==null)return;const dx=e.changedTouches[0].clientX-x0;x0=null;
+      if(Math.abs(dx)<50)return;if(dx<0&&i>0){i--;draw();}else if(dx>0&&i<cards.length-1){i++;draw();}});
+    document.body.appendChild(w);draw();
+  }
   async function openTeam(){
     sheet(`<div class="t1" style="font-size:20px;margin-bottom:10px">הצוות שלי</div><div id="teamList" class="t2">טוען…</div>
       <button class="bookbtn" id="addCour" style="margin-top:16px;height:50px;font-size:18px">➕ הוספת שליח</button>
@@ -737,6 +776,7 @@ function restaurantApp(){
         if(me.settings&&me.settings.loc_fixed===false)fetch('https://nominatim.openstreetmap.org/search?format=jsonv2&countrycodes=il&limit=1&q='+encodeURIComponent(me.address))
           .then(r=>r.json()).then(x=>{if(x&&x[0])return rpc('r_set_location',{t:TOKEN,p_lat:+x[0].lat,p_lng:+x[0].lon});}).catch(()=>{});
         if(me.settings&&me.settings.team_ui){$('#teamRow').style.display='flex';$('#profBtn').onclick=openProfile;$('#teamBtn').onclick=openTeam;}
+        bizWelcome();
         if(me.settings&&(me.settings.zones||me.settings.default_windows)){WIN=me.settings;if(!WIN.win_optional)$('#readyBox').style.display='none';else $('#winBox').querySelector('.lbl').textContent='או משלוח בחלון זמן · יום';$('#winBox').style.display='block';renderWin();}}
       const d=await rpc('r_orders',{t:TOKEN});
       {const c=d.closed,bar=$('#closedBar'),bb=$('#bookBtn'),card=bb.closest('.rcard');
