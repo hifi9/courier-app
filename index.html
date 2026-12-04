@@ -490,7 +490,7 @@ function courierApp(){
     const w=document.createElement('div');w.id='welcome';
     w.style.cssText='position:fixed;inset:0;z-index:9999;background:var(--bg,#0d1628);overflow:auto;display:flex;justify-content:center;padding:28px 20px';
     w.innerHTML=`<div style="max-width:380px;width:100%;display:flex;flex-direction:column;gap:14px;color:#fff;font-family:Heebo,sans-serif">
-      <div style="text-align:center;font-size:40px">🛵</div>
+      <img src="icon-512.png" alt="Super Courier" style="width:64px;height:64px;border-radius:14px;display:block;margin:0 auto">
       <div style="text-align:center;font-size:24px;font-weight:800">ברוכים הבאים לצוות</div>
       <div style="text-align:center;color:#b8c3d9;font-size:16px;line-height:1.5">קליל ואינטואיטיבי. רק שם וטלפון, ומתחילים.</div>
       <div style="background:#fff;border-radius:18px;padding:16px;display:flex;flex-direction:column;gap:6px;color:var(--ink,#0d1628)">
@@ -733,7 +733,7 @@ function restaurantApp(){
         <div>✍️ <b>כתובת:</b> מקלידים כמו שהיא. תיקון חכם מול מאגר הרחובות הרשמי, גם עם טעות.</div>
         <div>⭐ <b>לקוחות קבועים:</b> כתובת שכבר שלחתם אליה נשמרת. נגיעה, וכל הפרטים מתמלאים.</div>
         <div>⏱ <b>זמן:</b> מוכן עכשיו${win?', או חלון זמן להיום':''}. לוחצים "הזמן שליח" וזהו.</div></div>`},
-      ...(team?[{e:'🛵',h:'הצוות שלכם',b:`<div style="text-align:right;display:flex;flex-direction:column;gap:10px;font-size:16px;line-height:1.5">
+      ...(team?[{e:'<img src="icon-512.png" alt="Super Courier" style="width:64px;height:64px;border-radius:14px;display:block;margin:0 auto">',h:'הצוות שלכם',b:`<div style="text-align:right;display:flex;flex-direction:column;gap:10px;font-size:16px;line-height:1.5">
         <div>"הצוות שלי" ← <b>"➕ הוספת שליח"</b> יוצר קישור אישי חד-פעמי. שולחים אותו לשליח בוואטסאפ.</div>
         <div>השליח מצטרף, ממלא שם וטלפון ומתקין. רק השליחים שלכם מקבלים את ההזמנות שלכם.</div></div>`}]:[]),
       {e:'🔒',h:'רואים אותו בדרך',b:`<div style="text-align:right;display:flex;flex-direction:column;gap:10px;font-size:16px;line-height:1.5">
@@ -854,7 +854,7 @@ function restaurantApp(){
   poll();
 }
 
-function gate(msg){$('#app').innerHTML=`<div class="gate"><div><div style="font-size:44px">🛵</div><b style="color:#fff;font-size:22px">משלוחים</b><br>${msg}</div></div>`;}
+function gate(msg){$('#app').innerHTML=`<div class="gate"><div><img src="icon-512.png" alt="Super Courier" style="width:64px;height:64px;border-radius:14px;display:block;margin:0 auto"><div style="height:10px"></div><b style="color:#fff;font-size:22px">משלוחים</b><br>${msg}</div></div>`;}
 
 async function joinFlow(code){
   gate('טוען…');
@@ -862,7 +862,7 @@ async function joinFlow(code){
   if(!info){gate('קישור ההצטרפות לא תקין');return;}
   const had=(()=>{try{return localStorage.getItem('cr_mode')==='c'&&localStorage.getItem('cr_token');}catch(e){return null;}})();
   $('#app').innerHTML=`<div class="gate"><div style="max-width:340px">
-    ${okLogo(info.logo)?`<img src="${info.logo}" alt="" style="max-height:64px;max-width:200px;background:#fff;border-radius:14px;padding:8px">`:'<div style="font-size:44px">🛵</div>'}
+    ${okLogo(info.logo)?`<img src="${info.logo}" alt="" style="max-height:64px;max-width:200px;background:#fff;border-radius:14px;padding:8px">`:'<img src="icon-512.png" alt="Super Courier" style="width:64px;height:64px;border-radius:14px;display:block;margin:0 auto">'}
     <div style="color:#fff;font-size:22px;font-weight:800;margin:14px 0 6px">הצטרפות לצוות השליחים של ${esc(info.name)}</div>
     <div>תקבלו ממנו משלוחים באפליקציית Super Courier. בלי הרשמה · בשלב הבא: שם, טלפון והתקנה למסך הבית.</div>
     ${had?'<div style="margin-top:10px;color:#fbbf24;font-size:15px">במכשיר הזה כבר מחובר שליח. הצטרפות תיצור חשבון שליח חדש במקומו.</div>':''}
