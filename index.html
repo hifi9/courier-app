@@ -137,7 +137,7 @@ const ERR={profile_required:'צריך למלא שם וטלפון לפני שמת
 async function rpc(fn,args){
   const r=await fetch(`${SB_URL}/rest/v1/rpc/${fn}`,{method:'POST',headers:{apikey:SB_KEY,'Content-Type':'application/json'},body:JSON.stringify(args)});
   const j=await r.json().catch(()=>null);
-  if(!r.ok){const m=(j&&j.message)||('שגיאה '+r.status);if(m==='profile_required'&&window.__welcome)window.__welcome();const e=new Error(ERR[m]||m);e.code=m;throw e;}
+  if(!r.ok){const m=(j&&j.message)||('שגיאה '+r.status);if(m==='profile_required'&&window.__welcome)window.__welcome();if(m==='bad_token'&&MODE==='c'&&window.__pkLock)window.__pkLock();const e=new Error(ERR[m]||m);e.code=m;throw e;}
   return j;
 }
 const VAPID='BLavb4ymolI1BVSgt6prpOwW_CRfHz1RtaTBry9xCatmzHcDb5VHBJKJ-2m69rx3dXLzhEkdZZyt4hUmbzyOQ2Y';
@@ -219,6 +219,30 @@ try{
 /* ================================================================ */
 function courierApp(){
   document.title='Super Courier';
+  /* passkey sign-in (beta): a stored session token replaces the link token once a passkey is on */
+  const ACCESS=TOKEN,SES_KEY='cr_ses_'+ACCESS.slice(0,12);
+  try{const ss=localStorage.getItem(SES_KEY);if(ss)TOKEN=ss;}catch(e){}
+  const pkFn=async(body)=>{const r=await fetch(SB_URL+'/functions/v1/passkey',{method:'POST',headers:{apikey:SB_KEY,'Content-Type':'application/json'},body:JSON.stringify({...body,rpID:location.hostname})});
+    const j=await r.json().catch(()=>({}));if(!r.ok)throw new Error(j.error==='bad_rp'?'פתחו מהקישור הרגיל של האפליקציה':(j.error||'שגיאה'));return j;};
+  const pkLib=()=>window.SimpleWebAuthnBrowser?Promise.resolve(window.SimpleWebAuthnBrowser):new Promise((ok,no)=>{const sc=document.createElement('script');
+    sc.src='https://unpkg.com/@simplewebauthn/browser@13/dist/bundle/index.umd.min.js';sc.onload=()=>ok(window.SimpleWebAuthnBrowser);sc.onerror=no;document.head.appendChild(sc);});
+  const keepSession=ss=>{TOKEN=ss;try{localStorage.setItem(SES_KEY,ss);}catch(e){}};
+  window.pkRegister=async()=>{const L=await pkLib();const o=await pkFn({action:'reg_options',t:TOKEN});
+    const resp=await L.startRegistration({optionsJSON:o});const v=await pkFn({action:'reg_verify',t:TOKEN,response:resp});keepSession(v.session);};
+  let pkShown=false;
+  window.__pkLock=async()=>{if(pkShown)return;let st;try{st=await pkFn({action:'state',t:ACCESS});}catch(e){return;}
+    if(!st.required)return;pkShown=true;try{localStorage.removeItem(SES_KEY);}catch(e){}
+    const w=document.createElement('div');w.id='pkLock';
+    w.style.cssText='position:fixed;inset:0;z-index:10000;background:#0d1628;display:flex;align-items:center;justify-content:center;padding:24px';
+    w.innerHTML=`<div style="max-width:340px;width:100%;text-align:center;color:#fff;font-family:Heebo,sans-serif;display:flex;flex-direction:column;gap:14px">
+      <div style="font-size:52px">🔐</div><div style="font-size:24px;font-weight:800">כניסה מאובטחת</div>
+      <div style="color:#b8c3d9;font-size:16px;line-height:1.5">כדי להמשיך, מאשרים עם טביעת אצבע או זיהוי פנים.</div>
+      <button class="bookbtn" id="pkGo">כניסה עם טביעת אצבע</button><div id="pkErr" style="color:#fca5a5;font-size:14px;min-height:20px"></div></div>`;
+    document.body.appendChild(w);
+    $('#pkGo').onclick=async()=>{$('#pkErr').textContent='';try{const L=await pkLib();const o=await pkFn({action:'auth_options',t:ACCESS});
+      const resp=await L.startAuthentication({optionsJSON:o});const v=await pkFn({action:'auth_verify',t:ACCESS,response:resp});
+      keepSession(v.session);w.remove();pkShown=false;poll();}catch(e){$('#pkErr').textContent=e.name==='NotAllowedError'?'האישור בוטל · נסו שוב':(e.message||'לא הצליח');}};
+  };
   $('#app').innerHTML=`
   <div id="map"></div>
   <div class="top">
@@ -261,6 +285,7 @@ function courierApp(){
         <div style="margin-top:8px;color:#64748b">מעתיקים את הלינק, מדביקים כאן, ושומרים.</div>
       </details>
       <button class="bookbtn" id="pSave" style="margin-top:16px">שמירה</button>
+      <div id="pkBox" style="margin-top:18px"></div>
     </div>
   </div>
   <div class="page" id="upcoming"><div class="ph">משלוחים מתוכננים<button data-back>✕</button></div><div class="pc t2" style="padding:12px 16px">כל משלוח יוצע לך עם צלצול 45 דק׳ לפני תחילת החלון שלו</div><div id="uList"></div></div>
@@ -420,6 +445,10 @@ function courierApp(){
     try{const p=await rpc('c_profile_get',{t:TOKEN});
       $('#pName').value=p.name||'';$('#pPhone').value=p.phone||'';$('#pBiz').value=p.business_name||'';$('#pBizNo').value=p.business_number||'';$('#pPay').value=p.pay_link||'';
       if(p.vehicle){const s=$('#pVehicle');if(![...s.options].some(o=>o.text===p.vehicle))s.add(new Option(p.vehicle));s.value=p.vehicle;}
+      if(p.passkey_beta){const bx=$('#pkBox');
+        bx.innerHTML=p.passkey_on?'<div class="t2" style="font-size:14px">🔐 כניסה מאובטחת עם טביעת אצבע פעילה · הקישור לבד כבר לא מספיק</div>'
+          :'<button class="bookbtn" id="pkOn" style="background:var(--ink)">🔐 הפעלת כניסה עם טביעת אצבע</button><div class="t2" style="font-size:13px;margin-top:6px">אחרי ההפעלה, כניסה מטלפון חדש תדרוש טביעת אצבע או זיהוי פנים. ניסוי · רק אצלך</div>';
+        if($('#pkOn'))$('#pkOn').onclick=async()=>{try{await pkRegister();toast('הכניסה המאובטחת הופעלה');renderProfile();}catch(e){toast(e.message||'לא הצליח',true);}};}
     }catch(e){toast(e.message,true);}
   }
   $('#pSave').onclick=async()=>{
