@@ -410,8 +410,8 @@ function courierApp(){
       <span class="tag">${tag}</span>
       <div class="row"><div class="ic ${atRest?'':'blue'}">${atRest?'🍽️':'🏠'}</div><div><div class="t1">${esc(title)}</div><div class="t2">${esc(addr)}</div></div><div class="money">${ils(o.price)}</div></div>
       <div class="hr"></div><div class="t2">${esc(o.size||'')} · ${o.km} ק״מ${o.window_start?' · 📅 '+esc(o.ready):''}${o.note?' · 📝 '+esc(o.note):''}</div>
-      <div class="btns"><a class="b dark" href="https://waze.com/ul?q=${encodeURIComponent(addr)}&navigate=yes" target="_blank" rel="noopener">🧭 ניווט ב-Waze</a>
-      ${phone?`<a class="b light" href="tel:${esc(phone)}">📞 ${atRest?'בית העסק':'לקוח'}</a>`:`<button class="b light" disabled style="opacity:.5">📞 אין מספר</button>`}</div></div>`);
+      <div class="btns">${phone?`<a class="b light" href="tel:${esc(phone)}">📞 ${atRest?'בית העסק':'לקוח'}</a>`:`<button class="b light" disabled style="opacity:.5">📞 אין מספר</button>`}
+      <a class="b dark" href="https://waze.com/ul?q=${encodeURIComponent(addr)}&navigate=yes" target="_blank" rel="noopener">🧭 ניווט ב-Waze</a></div></div>`);
     if(!atRest){
       const done=o.photo_url||(S.photoDone&&S.photoDone[o.id]);
       sh.lastElementChild.insertAdjacentHTML('beforeend',`<label class="b ${done?'light':'dark'}" style="margin-top:10px;cursor:pointer;height:50px">${done?'✓ תמונת מסירה נשמרה · צלם שוב':'📷 צילום מסירה'}<input type="file" accept="image/*" capture="environment" id="podIn" style="display:none"></label>`);
