@@ -485,6 +485,9 @@ function courierApp(){
   async function welcomeIfNeeded(){
     if(document.getElementById('welcome'))return;
     let p;try{p=await rpc('c_profile_get',{t:TOKEN});}catch(e){return;}
+    if(p.paused&&!document.getElementById('pendBar')){const pb=document.createElement('div');pb.id='pendBar';
+      pb.style.cssText='position:fixed;top:calc(env(safe-area-inset-top) + 74px);left:12px;right:12px;z-index:500;background:#fff7ed;color:#9a3412;border:1px solid #fed7aa;border-radius:14px;padding:10px 14px;font:600 14px Heebo,sans-serif;text-align:center;direction:rtl';
+      pb.textContent='⏳ החשבון ממתין לאישור · ההזמנות יתחילו להגיע אחרי שתאושר';document.body.appendChild(pb);}
     const generic=!p.name||/^שליח \d+$/.test(p.name.trim());
     if(!generic&&p.phone)return;
     const w=document.createElement('div');w.id='welcome';
