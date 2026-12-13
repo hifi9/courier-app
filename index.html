@@ -226,9 +226,11 @@ function courierApp(){
     const j=await r.json().catch(()=>({}));if(!r.ok)throw new Error(j.error==='bad_rp'?'פתחו מהקישור הרגיל של האפליקציה':(j.error||'שגיאה'));return j;};
   const pkLib=()=>window.SimpleWebAuthnBrowser?Promise.resolve(window.SimpleWebAuthnBrowser):new Promise((ok,no)=>{const sc=document.createElement('script');
     sc.src='https://unpkg.com/@simplewebauthn/browser@13/dist/bundle/index.umd.min.js';sc.onload=()=>ok(window.SimpleWebAuthnBrowser);sc.onerror=no;document.head.appendChild(sc);});
-  const keepSession=ss=>{TOKEN=ss;try{localStorage.setItem(SES_KEY,ss);}catch(e){}};
+  const keepSession=ss=>{TOKEN=ss;try{localStorage.setItem(SES_KEY,ss);}catch(e){}if(window.__tokToSW)window.__tokToSW();};
   window.pkRegister=async()=>{const L=await pkLib();const o=await pkFn({action:'reg_options',t:TOKEN});
     const resp=await L.startRegistration({optionsJSON:o});const v=await pkFn({action:'reg_verify',t:TOKEN,response:resp});keepSession(v.session);};
+  const tokToSW=()=>{try{navigator.serviceWorker&&navigator.serviceWorker.ready.then(r=>r.active&&r.active.postMessage({tok:TOKEN}));}catch(e){}};
+  tokToSW();window.__tokToSW=tokToSW;
   let pkShown=false;
   window.__pkLock=async()=>{if(pkShown)return;let st;try{st=await pkFn({action:'state',t:ACCESS});}catch(e){return;}
     if(!st.required)return;pkShown=true;try{localStorage.removeItem(SES_KEY);}catch(e){}
