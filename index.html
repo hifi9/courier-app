@@ -230,8 +230,8 @@ function courierApp(){
   window.pkRegister=async()=>{const L=await pkLib();const o=await pkFn({action:'reg_options',t:TOKEN});
     const resp=await L.startRegistration({optionsJSON:o});const v=await pkFn({action:'reg_verify',t:TOKEN,response:resp});keepSession(v.session);};
   let pkShown=false;
-  window.__pkLock=async()=>{if(pkShown)return;let st;try{st=await pkFn({action:'state',t:ACCESS});}catch(e){return;}
-    if(!st.required)return;pkShown=true;try{localStorage.removeItem(SES_KEY);}catch(e){}
+  window.__pkLock=async()=>{if(pkShown)return;pkShown=true;let st;try{st=await pkFn({action:'state',t:ACCESS});}catch(e){pkShown=false;return;}
+    if(!st.required){pkShown=false;return;}try{localStorage.removeItem(SES_KEY);}catch(e){}
     const w=document.createElement('div');w.id='pkLock';
     w.style.cssText='position:fixed;inset:0;z-index:10000;background:#0d1628;display:flex;align-items:center;justify-content:center;padding:24px';
     w.innerHTML=`<div style="max-width:340px;width:100%;text-align:center;color:#fff;font-family:Heebo,sans-serif;display:flex;flex-direction:column;gap:14px">
