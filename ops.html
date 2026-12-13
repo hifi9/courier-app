@@ -200,11 +200,12 @@ function render(){
 }
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)document.title='חלון אופרציה · Super Courier';});
 // per-business "no couriers today": closes booking for that business until midnight
+function seenAgo(ts){const m=Math.round((Date.now()-new Date(ts))/60000);if(m<2)return 'עכשיו';if(m<60)return 'לפני '+m+' דק׳';const h=Math.round(m/60);if(h<24)return 'לפני '+h+' שע׳';const d=new Date(ts);return d.toLocaleDateString('he-IL',{day:'numeric',month:'numeric'})+' '+d.toLocaleTimeString('he-IL',{hour:'2-digit',minute:'2-digit'});}
 function paintCls(){const box=$('#avail');if(!box||!D)return;
   const list=D.restaurants.filter(r=>showTest||!r.test);
   const btn=(r,on,at,label,col)=>`<button data-rid="${r.id}" data-on="${on}" data-at="${at||''}" style="min-height:36px;border:1px solid ${col};background:transparent;color:${col};border-radius:10px;padding:0 10px;font-weight:700;font-size:13px">${label}</button>`;
   box.innerHTML=list.map(r=>{const c=r.closed||D.closed;const st=!c?'פתוח להזמנות':(c.at?`רק איסוף ב-${c.at}`:'סגור עד חצות');const dot=!c?'#22c55e':(c.at?'#f59e0b':'#ef4444');
-    return `<div class="done-row"><span class="dot" style="background:${dot}"></span><span class="a">${esc(r.name)} <span class="meta">· ${st}</span></span>${c?btn(r,0,'','פתח','#4ade80'):btn(r,1,'16:00','איסוף 16:00','#fbbf24')+btn(r,1,'','סגור','#f87171')}</div>`;}).join('');
+    return `<div class="done-row"><span class="dot" style="background:${dot}"></span><span class="a">${esc(r.name)} <span class="meta">· ${st}${r.last_seen?' · נפתח '+seenAgo(r.last_seen):' · עוד לא נפתח'}</span></span>${c?btn(r,0,'','פתח','#4ade80'):btn(r,1,'16:00','איסוף 16:00','#fbbf24')+btn(r,1,'','סגור','#f87171')}</div>`;}).join('');
   box.querySelectorAll('[data-rid]').forEach(b=>b.onclick=async()=>{const on=b.dataset.on==='1',at=b.dataset.at||null;const r=D.restaurants.find(x=>x.id===b.dataset.rid);
     if(on&&!confirm(at?`${r.name}: היום רק איסוף ב-${at}? כל הזמנה תצא לאיסוף בשעה הזאת, עד חצות.`:`לסגור את ${r.name} להיום? הם יראו "היום אין שליחים זמינים" ולא יוכלו להזמין עד חצות.`))return;
     b.disabled=true;try{r.closed=await rpc('ops_set_closed',{t:TOKEN,p_on:on,p_rid:r.id,p_at:at});}catch(e){alert('לא הצליח: '+e.message);}paintCls();});}
