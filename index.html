@@ -414,7 +414,10 @@ function courierApp(){
       <a class="b dark" href="https://waze.com/ul?q=${encodeURIComponent(addr)}&navigate=yes" target="_blank" rel="noopener">🧭 ניווט ב-Waze</a></div></div>`);
     if(!atRest){
       const done=o.photo_url||(S.photoDone&&S.photoDone[o.id]);
-      sh.lastElementChild.insertAdjacentHTML('beforeend',`<label class="b ${done?'light':'dark'}" style="margin-top:10px;cursor:pointer;height:50px">${done?'✓ תמונת מסירה נשמרה · צלם שוב':'📷 צילום מסירה'}<input type="file" accept="image/*" capture="environment" id="podIn" style="display:none"></label>`);
+      sh.lastElementChild.insertAdjacentHTML('beforeend',`<div class="hr"></div><label style="display:flex;align-items:center;gap:14px;cursor:pointer;padding:2px 0">
+  <div style="flex:1;min-width:0"><div class="t1" style="font-size:16px">${done?'תמונת המסירה נשמרה':'השארה ליד הדלת, באישור העסק'}</div><div class="t2">${done?'העסק יכול לשלוח ללקוח · הקש לצלם שוב':'צלם את המשלוח לאישור מסירה'}</div></div>
+  <div style="flex:none;width:60px;height:60px;border-radius:50%;display:grid;place-items:center;background:${done?'#16a34a':'#0f172a'};box-shadow:0 0 0 5px ${done?'#dcfce7':'#e2e8f0'}">${done?'<svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>':'<svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8h3l2-3h6l2 3h3a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1z"/><circle cx="12" cy="13.5" r="3.5"/></svg>'}</div>
+  <input type="file" accept="image/*" capture="environment" id="podIn" style="display:none"></label>`);
       $('#podIn').onchange=async e=>{const f=e.target.files&&e.target.files[0];e.target.value='';if(!f)return;
         toast('מעלה תמונה…');
         try{const blob=await shrink(f);const fd=new FormData();fd.append('t',TOKEN);fd.append('order',o.id);fd.append('file',blob,'pod.jpg');
