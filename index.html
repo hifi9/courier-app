@@ -660,7 +660,7 @@ function restaurantApp(){
     $('#recent').querySelectorAll('[data-x]').forEach(x=>x.onclick=async e=>{e.stopPropagation();const a=RECENT[+x.dataset.x];
       try{await rpc('r_hide_address',{t:TOKEN,p_address:a.address});toast('הכתובת הוסרה');loadRecent();}catch(err){toast(err.message,true);}});
     $('#recent').querySelectorAll('[data-r]').forEach(b=>b.onclick=()=>{const a=RECENT[+b.dataset.r];
-      $('#fName').value=a.name||'';$('#fPhone').value=a.phone||'';
+      $('#fName').value=a.name||'';$('#fPhone').value=a.phone||'';if(a.note)$('#fNote').value=a.note;
       pick({lat:a.lat,lon:a.lng,_area:a.area||null,_city:a.approx||(a.address.split(',')[1]||'').trim(),_approx:!!a.approx,_cityName:a.approx},a.address);});
   }
   loadRecent();
