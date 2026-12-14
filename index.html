@@ -295,6 +295,7 @@ function courierApp(){
     <div class="pc"><b>7 הימים האחרונים</b><div class="bars" id="bars"></div></div></div>`;
 
   const S={me:null,active:null,offer:null,today:{count:0,total:0},shown:null,dismissed:new Set(),pos:null,watch:null,wake:null,viewKey:null,fitKey:null,timer:null};
+  window.__busy=()=>!!(S.active||S.offer||document.getElementById('pkLock'));
 
   /* map */
   const map=L.map('map',{zoomControl:false,attributionControl:true}).setView(HOME,14);
@@ -527,6 +528,7 @@ function courierApp(){
 /* ========================= RESTAURANT =========================== */
 /* ================================================================ */
 function restaurantApp(){
+  window.__busy=()=>['#fAddr','#fName','#fPhone','#fNote'].some(q=>{const el=document.querySelector(q);return el&&el.value.trim();});
   $('#app').innerHTML=`<div class="rest">
     <div class="rh"><div class="logo" id="rLogo">•</div><div><div class="t1" id="rName0">…</div><div class="t2" id="rAddr0"></div></div><div class="cstat"><span class="dot" id="cDot"></span><span id="cTxt" style="max-width:46vw;overflow:hidden;text-overflow:ellipsis;white-space:nowrap" onclick="this.style.whiteSpace=this.style.whiteSpace==='nowrap'?'normal':'nowrap'">שליח</span></div></div>
     <button class="bookbtn" id="bellBtn" style="display:none;width:auto;height:46px;font-size:16px;margin:0 14px 12px;padding:0 16px;background:var(--ink);width:calc(100% - 28px)">🔔 הפעל התראות על המשלוחים</button>
@@ -888,6 +890,14 @@ async function inviteFlow(code){
     if(had&&e.code==='invite_used'){MODE='c';TOKEN=had;history.replaceState(null,'',location.pathname+'?c='+TOKEN);courierApp();}
     else gate(e.code==='invite_used'?'הקישור הזה כבר נוצל. בקשו קישור חדש.':'הקישור לא תקין. בקשו קישור חדש.');}
 }
+/* auto-update: when the app comes back to the screen, reload if a newer version is live (never mid-delivery or mid-order) */
+(function(){let base=null,last=0;
+  const sig=async()=>{const t=await (await fetch(location.pathname+'?v='+Date.now(),{cache:'no-store'})).text();let h=0;for(let i=0;i<t.length;i++)h=(h*31+t.charCodeAt(i))|0;return t.length+':'+h;};
+  sig().then(x=>base=x).catch(()=>{});
+  document.addEventListener('visibilitychange',async()=>{
+    if(document.visibilityState!=='visible'||!base||Date.now()-last<60000)return;last=Date.now();
+    try{const x=await sig();if(x!==base&&!(window.__busy&&window.__busy()))location.reload();}catch(e){}});
+})();
 if(qs.get('i'))inviteFlow(qs.get('i'));
 else if(qs.get('j'))joinFlow(qs.get('j'));
 else if(MODE==='c'&&TOKEN)courierApp();
