@@ -826,8 +826,20 @@ function restaurantApp(){
       try{navigator.clipboard.writeText(v).catch(()=>{});}catch(e){}
       toast('₪'+v+' הועתק · להדביק בשדה הסכום בדף התשלום');}));
     $('#payBody').querySelectorAll('.cpAmt').forEach(b=>b.onclick=()=>copyTxt(String(b.dataset.a),b,'העתק סכום'));
-    $('#payBody').querySelectorAll('.markPaid,.unpaid').forEach(b=>b.onclick=async()=>{b.disabled=true;
-      try{await rpc('r_mark_paid',{t:TOKEN,p_courier:b.dataset.c,p_period:P.start,p_paid:b.classList.contains('markPaid')});openPay(P.start);}catch(e){toast(e.message,true);b.disabled=false;}});
+    const setPaid=async(cid,paid,btn)=>{if(btn)btn.disabled=true;
+      try{await rpc('r_mark_paid',{t:TOKEN,p_courier:cid,p_period:P.start,p_paid:paid});openPay(P.start);}catch(e){toast(e.message,true);if(btn)btn.disabled=false;}};
+    $('#payBody').querySelectorAll('.unpaid').forEach(b=>b.onclick=()=>setPaid(b.dataset.c,false,b));
+    // layer 2: show the diary amount and ask for confirmation before marking the period paid
+    $('#payBody').querySelectorAll('.markPaid').forEach(b=>b.onclick=()=>{
+      const c=P.couriers.find(x=>x.courier_id===b.dataset.c);const box=document.createElement('div');
+      box.style.cssText='margin-top:10px;border:1.5px solid #16a34a;background:#f0fdf4;border-radius:14px;padding:12px;text-align:center';
+      box.innerHTML=`<div style="font-weight:800;font-size:16px;color:var(--ink)">שילמת ${ils0(c.total)} ל${esc(c.name)}?</div>
+        <div class="t2" style="font-size:13px;margin:2px 0 10px">זה הסכום ביומן ${dmy(P.start)}–${dmy(P.end)} · ${c.count} משלוחים</div>
+        <div style="display:flex;gap:8px"><button class="pcNo" style="flex:none;padding:0 16px;height:46px;border:1.5px solid #e2e8f0;background:#fff;border-radius:12px;font:700 15px Heebo,sans-serif;color:var(--ink);cursor:pointer">ביטול</button>
+        <button class="pcYes" style="flex:1;height:46px;border:0;background:#16a34a;color:#fff;border-radius:12px;font:800 16px Heebo,sans-serif;cursor:pointer">כן, שילמתי ${ils0(c.total)}</button></div>`;
+      b.replaceWith(box);
+      box.querySelector('.pcNo').onclick=()=>box.replaceWith(b);
+      box.querySelector('.pcYes').onclick=e=>setPaid(c.courier_id,true,e.currentTarget);});
   }
 
   $('#bookBtn').onclick=async()=>{
