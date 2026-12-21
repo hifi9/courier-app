@@ -812,7 +812,7 @@ function restaurantApp(){
         ${paid?`<button class="unpaid" data-c="${c.courier_id}" style="margin-top:10px;border:0;background:none;color:#64748b;font:600 13px Heebo,sans-serif;cursor:pointer;padding:0">ביטול סימון "שולם"</button>`:
         `<div style="display:flex;gap:8px;margin-top:12px">
           <button class="cpAmt" data-a="${c.total}" style="flex:none;border:1.5px solid #e2e8f0;background:#fff;border-radius:14px;padding:0 14px;height:52px;font:700 15px Heebo,sans-serif;color:var(--ink);cursor:pointer">העתק סכום</button>
-          ${link?`<a href="${esc(link)}" target="_blank" rel="noopener" class="bookbtn" style="flex:1;height:52px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:0;text-decoration:none;line-height:1.15"><span style="font-size:17px">תשלום ${ils0(c.total)}</span><span dir="ltr" style="font-size:12px;font-weight:600;opacity:.9">Apple Pay · Google Pay</span></a>`:
+          ${link?`<a href="${esc(link)}" target="_blank" rel="noopener" class="bookbtn payGo" data-a="${c.total}" style="flex:1;height:52px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:0;text-decoration:none;line-height:1.15"><span style="font-size:17px">תשלום ${ils0(c.total)}</span><span dir="ltr" style="font-size:12px;font-weight:600;opacity:.9">Apple Pay · Google Pay</span></a>`:
           `<div style="flex:1;height:52px;border-radius:14px;background:#f1f5f9;color:#94a3b8;display:grid;place-items:center;font:700 14px Heebo,sans-serif;text-align:center">השליח עוד לא הוסיף קישור תשלום</div>`}</div>
         ${link?`<button class="markPaid" data-c="${c.courier_id}" style="margin-top:10px;width:100%;height:44px;border:1.5px solid #16a34a;background:#fff;color:#16a34a;border-radius:14px;font:700 15px Heebo,sans-serif;cursor:pointer">✓ שילמתי · סימון כשולם</button>`:''}`}
       </div>`;};
@@ -821,6 +821,10 @@ function restaurantApp(){
       :'<div class="t2" style="padding:18px 0;text-align:center">אין משלוחים שנמסרו בתקופה הזו</div>');
     $('#payBody').querySelectorAll('.pnav').forEach(b=>b.onclick=()=>{if(b.dataset.p)openPay(b.dataset.p);});
     const cm=$('#cpMail');if(cm)cm.onclick=()=>copyTxt(P.billing_email,cm,'העתק');
+    // layer 1: tapping "pay" copies the exact diary amount first, so nothing is typed on the payment page
+    $('#payBody').querySelectorAll('.payGo').forEach(a=>a.addEventListener('click',()=>{const v=String(a.dataset.a);
+      try{navigator.clipboard.writeText(v).catch(()=>{});}catch(e){}
+      toast('₪'+v+' הועתק · להדביק בשדה הסכום בדף התשלום');}));
     $('#payBody').querySelectorAll('.cpAmt').forEach(b=>b.onclick=()=>copyTxt(String(b.dataset.a),b,'העתק סכום'));
     $('#payBody').querySelectorAll('.markPaid,.unpaid').forEach(b=>b.onclick=async()=>{b.disabled=true;
       try{await rpc('r_mark_paid',{t:TOKEN,p_courier:b.dataset.c,p_period:P.start,p_paid:b.classList.contains('markPaid')});openPay(P.start);}catch(e){toast(e.message,true);b.disabled=false;}});
