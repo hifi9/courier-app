@@ -536,6 +536,7 @@ function restaurantApp(){
       <button class="bookbtn" id="profBtn" style="flex:1;height:46px;font-size:16px;background:#fff;color:var(--ink);border:1.5px solid #e2e8f0">👤 פרופיל העסק</button>
       <button class="bookbtn" id="teamBtn" style="flex:1;height:46px;font-size:16px;background:var(--ink)">🛵 הצוות שלי</button>
     </div>
+    <div id="payRow" style="display:none;margin:0 14px 12px"><button class="bookbtn" id="payBtn" style="height:46px;font-size:16px;background:#fff;color:var(--ink);border:1.5px solid #e2e8f0">💳 תשלום לשליחים</button></div>
     <div id="rSheet" style="display:none;position:fixed;inset:0;background:#0009;z-index:20;align-items:flex-end" onclick="if(event.target===this)this.style.display='none'">
       <div style="background:#fff;color:var(--ink);width:100%;border-radius:24px 24px 0 0;padding:20px 18px calc(24px + env(safe-area-inset-bottom));max-height:85vh;overflow:auto" id="rSheetIn"></div>
     </div>
@@ -786,6 +787,45 @@ function restaurantApp(){
     }catch(e){$('#teamList').textContent=e.message;}
   }
 
+  /* ---- twice-monthly courier payment: diary -> approve -> pay on the courier's own pay link (Apple Pay / Google Pay there) ---- */
+  const ils0=n=>'₪'+Number(n).toLocaleString('he-IL',{maximumFractionDigits:2});
+  const dmy=d=>{const [y,m,dd]=String(d).split('-');return +dd+'.'+(+m);};
+  async function copyTxt(txt,btn,lbl){try{await navigator.clipboard.writeText(txt);}catch(e){const ta=document.createElement('textarea');ta.value=txt;document.body.appendChild(ta);ta.select();document.execCommand('copy');ta.remove();}
+    btn.textContent='✓ הועתק';setTimeout(()=>btn.textContent=lbl,1500);}
+  async function openPay(period){
+    sheet(`<div class="t1" style="font-size:20px">תשלום לשליחים</div><div id="payBody" class="t2" style="margin-top:8px">טוען…</div>`);
+    let P;try{P=await rpc('r_payouts',{t:TOKEN,p_period:period||null});}catch(e){$('#payBody').textContent=e.message;return;}
+    const nav=`<div style="display:flex;align-items:center;justify-content:space-between;margin:6px 0 14px">
+      <button class="pnav" data-p="${P.prev}" style="border:0;background:#f1f5f9;border-radius:10px;width:40px;height:40px;font-size:18px;cursor:pointer">→</button>
+      <b style="font-size:17px;color:var(--ink)">יומן ${dmy(P.start)}–${dmy(P.end)}</b>
+      <button class="pnav" data-p="${P.next||''}" ${P.next?'':'disabled'} style="border:0;background:#f1f5f9;border-radius:10px;width:40px;height:40px;font-size:18px;cursor:pointer;opacity:${P.next?1:.35}">←</button></div>`;
+    const mail=P.billing_email?`<div style="background:#f8fafc;border:1px solid #e2e8f0;border-radius:14px;padding:10px 12px;display:flex;align-items:center;gap:10px;margin-bottom:12px">
+      <div style="flex:1;min-width:0"><div class="t2" style="font-size:12px">אימייל לקבלה · להדביק בדף התשלום</div><div dir="ltr" style="font-weight:700;color:var(--ink);overflow:hidden;text-overflow:ellipsis;text-align:right">${esc(P.billing_email)}</div></div>
+      <button id="cpMail" style="border:0;background:var(--ink);color:#fff;border-radius:10px;padding:8px 12px;font:700 14px Heebo,sans-serif;cursor:pointer">העתק</button></div>`:'';
+    const card=c=>{const paid=!!c.paid_at;const link=c.pay_link;
+      return `<div style="border:1.5px solid ${paid?'#bbf7d0':'#e2e8f0'};background:${paid?'#f0fdf4':'#fff'};border-radius:18px;padding:14px;margin-bottom:12px">
+        <div style="display:flex;align-items:center;gap:10px"><div style="flex:1"><b style="font-size:17px;color:var(--ink)">${esc(c.name)}</b>
+          <div class="t2" style="font-size:13px">${c.count} משלוחים${paid?` · שולם ${new Date(c.paid_at).toLocaleDateString('he-IL')}`:''}</div></div>
+          <div style="font-size:26px;font-weight:900;color:${paid?'#16a34a':'var(--ink)'}">${ils0(c.total)}</div></div>
+        <details style="margin-top:8px"><summary class="t2" style="font-size:14px;cursor:pointer">יומן המשלוחים</summary>
+          ${c.items.map(i=>`<div style="display:flex;gap:8px;font-size:14px;padding:6px 0;border-bottom:1px solid #f1f5f9"><span class="t2" style="width:38px">${new Date(i.at).toLocaleDateString('he-IL',{day:'numeric',month:'numeric'})}</span><span style="flex:1;color:var(--ink)">${esc(i.address.split(',')[0])}</span><b>${ils0(i.price)}</b></div>`).join('')}</details>
+        ${paid?`<button class="unpaid" data-c="${c.courier_id}" style="margin-top:10px;border:0;background:none;color:#64748b;font:600 13px Heebo,sans-serif;cursor:pointer;padding:0">ביטול סימון "שולם"</button>`:
+        `<div style="display:flex;gap:8px;margin-top:12px">
+          <button class="cpAmt" data-a="${c.total}" style="flex:none;border:1.5px solid #e2e8f0;background:#fff;border-radius:14px;padding:0 14px;height:52px;font:700 15px Heebo,sans-serif;color:var(--ink);cursor:pointer">העתק סכום</button>
+          ${link?`<a href="${esc(link)}" target="_blank" rel="noopener" class="bookbtn" style="flex:1;height:52px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:0;text-decoration:none;line-height:1.15"><span style="font-size:17px">תשלום ${ils0(c.total)}</span><span dir="ltr" style="font-size:12px;font-weight:600;opacity:.9">Apple Pay · Google Pay</span></a>`:
+          `<div style="flex:1;height:52px;border-radius:14px;background:#f1f5f9;color:#94a3b8;display:grid;place-items:center;font:700 14px Heebo,sans-serif;text-align:center">השליח עוד לא הוסיף קישור תשלום</div>`}</div>
+        ${link?`<button class="markPaid" data-c="${c.courier_id}" style="margin-top:10px;width:100%;height:44px;border:1.5px solid #16a34a;background:#fff;color:#16a34a;border-radius:14px;font:700 15px Heebo,sans-serif;cursor:pointer">✓ שילמתי · סימון כשולם</button>`:''}`}
+      </div>`;};
+    $('#payBody').innerHTML=nav+mail+(P.couriers.length?P.couriers.map(card).join('')+
+      `<div class="t2" style="font-size:13px;margin-top:4px">התשלום עובר ישירות לשליח בדף התשלום שלו, עם Apple Pay או Google Pay, והקבלה נשלחת אליכם מתוכנת החשבונות שלו. Super Courier לא נוגעת בכסף.</div>`
+      :'<div class="t2" style="padding:18px 0;text-align:center">אין משלוחים שנמסרו בתקופה הזו</div>');
+    $('#payBody').querySelectorAll('.pnav').forEach(b=>b.onclick=()=>{if(b.dataset.p)openPay(b.dataset.p);});
+    const cm=$('#cpMail');if(cm)cm.onclick=()=>copyTxt(P.billing_email,cm,'העתק');
+    $('#payBody').querySelectorAll('.cpAmt').forEach(b=>b.onclick=()=>copyTxt(String(b.dataset.a),b,'העתק סכום'));
+    $('#payBody').querySelectorAll('.markPaid,.unpaid').forEach(b=>b.onclick=async()=>{b.disabled=true;
+      try{await rpc('r_mark_paid',{t:TOKEN,p_courier:b.dataset.c,p_period:P.start,p_paid:b.classList.contains('markPaid')});openPay(P.start);}catch(e){toast(e.message,true);b.disabled=false;}});
+  }
+
   $('#bookBtn').onclick=async()=>{
     unlockAudio();
     if(F.lat==null){toast('חפשו את הכתובת ובחרו מהרשימה',true);return;}
@@ -813,6 +853,7 @@ function restaurantApp(){
         if(me.settings&&me.settings.loc_fixed===false)fetch('https://nominatim.openstreetmap.org/search?format=jsonv2&countrycodes=il&limit=1&q='+encodeURIComponent(me.address))
           .then(r=>r.json()).then(x=>{if(x&&x[0])return rpc('r_set_location',{t:TOKEN,p_lat:+x[0].lat,p_lng:+x[0].lon});}).catch(()=>{});
         if(me.settings&&me.settings.team_ui){$('#teamRow').style.display='flex';$('#profBtn').onclick=openProfile;$('#teamBtn').onclick=openTeam;}
+        if(me.settings&&me.settings.pay_ui){$('#payRow').style.display='block';$('#payBtn').onclick=()=>openPay();}
         bizWelcome();
         if(me.settings&&(me.settings.zones||me.settings.default_windows)){WIN=me.settings;if(!WIN.win_optional)$('#readyBox').style.display='none';else $('#winBox').querySelector('.lbl').textContent='או משלוח בחלון זמן · יום';$('#winBox').style.display='block';renderWin();}}
       const d=await rpc('r_orders',{t:TOKEN});
