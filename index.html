@@ -447,17 +447,10 @@ function courierApp(){
     const adv=async()=>{const n=await rpc('c_advance',{t:TOKEN,p_id:o.id});
       if(n.status==='delivered'){S.justDelivered=true;S.active=null;chime();toast('המשלוח נמסר · +'+ils(n.price));}else S.active=n;
       S.viewKey=null;render();poll();};
-    if(i>=2){
-      // one slide delivers, from "on the way" too (two server steps when the at-customer step didn't fire)
-      slider(sh,{label:'המשלוח נמסר',cls:'step',icon:ICON_ARROW('#f97316'),onDone:async()=>{
-        if(o.status==='to_cust')await rpc('c_advance',{t:TOKEN,p_id:o.id});
-        await adv();}});
-    }else{
-      sh.insertAdjacentHTML('beforeend',`<div class="card" style="margin-top:10px;text-align:center;padding:14px">
-        <div class="t1" style="font-size:16px">📍 ${i===0?'יסומן אוטומטית כשתגיע לבית העסק':'"נאסף" יסומן אוטומטית כשתצא מבית העסק'}</div>
-        <button id="manStep" style="margin-top:8px;border:0;background:none;color:#64748b;font:600 14px Heebo,sans-serif;text-decoration:underline;cursor:pointer">${i===0?'הגעתי · סימון ידני':'אספתי · סימון ידני'}</button></div>`);
-      $('#manStep').onclick=async e=>{e.currentTarget.disabled=true;try{await adv();}catch(err){toast(err.message,true);}};
-    }
+    // one slide always delivers: any steps the location didn't mark are completed on the way (no location UI shown)
+    slider(sh,{label:'המשלוח נמסר',cls:'step',icon:ICON_ARROW('#f97316'),onDone:async()=>{
+      let st=o.status;while(st!=='at_cust'){const m=await rpc('c_advance',{t:TOKEN,p_id:o.id});st=m.status;if(st==='delivered')break;}
+      if(st!=='delivered')await adv();else{S.justDelivered=true;S.active=null;chime();toast('המשלוח נמסר · +'+ils(o.price));S.viewKey=null;render();poll();}}});
   }
 
   function renderUpcoming(){
