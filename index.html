@@ -447,10 +447,15 @@ function courierApp(){
     const adv=async()=>{const n=await rpc('c_advance',{t:TOKEN,p_id:o.id});
       if(n.status==='delivered'){S.justDelivered=true;S.active=null;chime();toast('המשלוח נמסר · +'+ils(n.price));}else S.active=n;
       S.viewKey=null;render();poll();};
-    // one slide always delivers: any steps the location didn't mark are completed on the way (no location UI shown)
-    slider(sh,{label:'המשלוח נמסר',cls:'step',icon:ICON_ARROW('#f97316'),onDone:async()=>{
-      let st=o.status;while(st!=='at_cust'){const m=await rpc('c_advance',{t:TOKEN,p_id:o.id});st=m.status;if(st==='delivered')break;}
-      if(st!=='delivered')await adv();else{S.justDelivered=true;S.active=null;chime();toast('המשלוח נמסר · +'+ils(o.price));S.viewKey=null;render();poll();}}});
+    // two slides only: "picked up" (also completes "arrived at the business") and "delivered" (also completes "at the customer").
+    // Location still marks those middle steps silently when it can.
+    const upTo=async target=>{let st=o.status;while(st!==target&&st!=='delivered'){st=(await rpc('c_advance',{t:TOKEN,p_id:o.id})).status;}return st;};
+    if(i<2){
+      slider(sh,{label:'אספתי את ההזמנה',cls:'step',icon:ICON_ARROW('#f97316'),onDone:async()=>{await upTo('to_cust');S.viewKey=null;poll();}});
+    }else{
+      slider(sh,{label:'המשלוח נמסר',cls:'step',icon:ICON_ARROW('#f97316'),onDone:async()=>{
+        await upTo('at_cust');await adv();}});
+    }
   }
 
   function renderUpcoming(){
