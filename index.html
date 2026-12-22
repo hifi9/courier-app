@@ -319,7 +319,7 @@ function courierApp(){
 
   /* geolocation + wake lock */
   function startGeo(){if(S.watch||!navigator.geolocation)return;
-    S.watch=navigator.geolocation.watchPosition(p=>{S.pos=[p.coords.latitude,p.coords.longitude];drawMap();},
+    S.watch=navigator.geolocation.watchPosition(p=>{S.pos=[p.coords.latitude,p.coords.longitude];S.acc=p.coords.accuracy;drawMap();autoStep();},
       e=>{if(e.code===1)toast('צריך לאשר גישה למיקום בהגדרות הדפדפן',true);},{enableHighAccuracy:true,maximumAge:5000,timeout:20000});}
   function stopGeo(){if(S.watch!=null){navigator.geolocation.clearWatch(S.watch);S.watch=null;}}
   async function keepAwake(on){try{if(on&&'wakeLock' in navigator){S.wake=await navigator.wakeLock.request('screen');}else if(!on&&S.wake){await S.wake.release();S.wake=null;}}catch(e){}}
@@ -336,6 +336,7 @@ function courierApp(){
       if(prevActive&&!S.active&&!S.justDelivered)toast('המשלוח בוטל או הסתיים');
       S.justDelivered=false;
       render();
+      if(S.active){startGeo();autoStep();}
     }catch(e){if(e.code==='bad_token'){gate('הקישור האישי לא תקין. בקש קישור חדש.');return;}$('#net').style.display='block';}
     S.timer=setTimeout(poll,S.me&&S.me.is_online?3000:15000);
   }
@@ -400,6 +401,18 @@ function courierApp(){
   async function decline(o){S.dismissed.add(o.id);closeOffer();try{await rpc('c_decline',{t:TOKEN,p_id:o.id});}catch(e){}}
   function closeOffer(){clearInterval(S.cd);stopRing();$('#offerOv').classList.remove('show');S.shown=null;}
 
+  /* auto steps by location: at the business (<=400m), picked up (left the business >400m), at the customer (<=400m).
+     The courier only accepts and slides "delivered"; small manual links stay as a fallback when GPS is off or inaccurate. */
+  const NEAR=0.4;
+  async function autoStep(){
+    const o=S.active;if(!o||!S.pos||S.autoBusy)return;if(S.acc!=null&&S.acc>150)return;
+    const dR=km(S.pos[0],S.pos[1],o.restaurant.lat,o.restaurant.lng),dC=o.cust_lat!=null?km(S.pos[0],S.pos[1],o.cust_lat,o.cust_lng):99;
+    const go=(o.status==='to_rest'&&dR<=NEAR)||(o.status==='at_rest'&&dR>NEAR)||(o.status==='to_cust'&&dC<=NEAR);
+    if(!go)return;
+    S.autoBusy=true;
+    try{const n=await rpc('c_advance',{t:TOKEN,p_id:o.id});if(S.active&&S.active.id===o.id){S.active=n;S.viewKey=null;render();}}catch(e){}
+    S.autoBusy=false;
+  }
   /* active */
   const STEPS={to_rest:[0,'בדרך לבית העסק','הגעתי לבית העסק'],at_rest:[1,'בבית העסק · איסוף','אספתי את ההזמנה'],to_cust:[2,'בדרך ללקוח','הגעתי ללקוח'],at_cust:[3,'אצל הלקוח','המשלוח נמסר']};
   function renderActive(sh){
@@ -431,10 +444,20 @@ function courierApp(){
       sh.insertAdjacentHTML('beforeend',`<div class="card" style="margin-top:10px"><div class="t2" style="font-weight:700;margin-bottom:6px">🧭 ${N} משלוחים במסלול</div>${L.map((x,k)=>`<div class="row" style="gap:8px;padding:6px 0;${k?'border-top:1px solid #eef2f7':''}"><b style="width:22px;height:22px;border-radius:50%;background:${k?'#e5e7eb':'#f97316'};color:${k?'#334155':'#fff'};display:flex;align-items:center;justify-content:center;font-size:13px;flex:none">${k+1}</b><div style="flex:1;min-width:0"><div class="t1" style="font-size:15px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(x.cust_address)}</div><div class="t2">${esc(x.cust_name||'')} · ${ils(x.price)}${x.status==='to_rest'||x.status==='at_rest'?' · לאיסוף':''}</div></div><button class="b light" data-mv="${x.id}" data-d="-1" aria-label="הקדם" style="width:44px;height:40px;flex:none;${k?'':'visibility:hidden'}">▲</button><button class="b light" data-mv="${x.id}" data-d="1" aria-label="דחה" style="width:44px;height:40px;flex:none;${k<N-1?'':'visibility:hidden'}">▼</button></div>`).join('')}</div>`);
       sh.querySelectorAll('[data-mv]').forEach(b=>b.onclick=async()=>{b.disabled=true;try{await rpc('c_move',{t:TOKEN,p_id:b.dataset.mv,p_dir:+b.dataset.d});}catch(e){toast(e.message,true);}S.viewKey=null;poll();});
     }
-    slider(sh,{label:btn,cls:'step',icon:ICON_ARROW('#f97316'),onDone:async()=>{
-      const n=await rpc('c_advance',{t:TOKEN,p_id:o.id});
+    const adv=async()=>{const n=await rpc('c_advance',{t:TOKEN,p_id:o.id});
       if(n.status==='delivered'){S.justDelivered=true;S.active=null;chime();toast('המשלוח נמסר · +'+ils(n.price));}else S.active=n;
-      S.viewKey=null;render();poll();}});
+      S.viewKey=null;render();poll();};
+    if(i>=2){
+      // one slide delivers, from "on the way" too (two server steps when the at-customer step didn't fire)
+      slider(sh,{label:'המשלוח נמסר',cls:'step',icon:ICON_ARROW('#f97316'),onDone:async()=>{
+        if(o.status==='to_cust')await rpc('c_advance',{t:TOKEN,p_id:o.id});
+        await adv();}});
+    }else{
+      sh.insertAdjacentHTML('beforeend',`<div class="card" style="margin-top:10px;text-align:center;padding:14px">
+        <div class="t1" style="font-size:16px">📍 ${i===0?'יסומן אוטומטית כשתגיע לבית העסק':'"נאסף" יסומן אוטומטית כשתצא מבית העסק'}</div>
+        <button id="manStep" style="margin-top:8px;border:0;background:none;color:#64748b;font:600 14px Heebo,sans-serif;text-decoration:underline;cursor:pointer">${i===0?'הגעתי · סימון ידני':'אספתי · סימון ידני'}</button></div>`);
+      $('#manStep').onclick=async e=>{e.currentTarget.disabled=true;try{await adv();}catch(err){toast(err.message,true);}};
+    }
   }
 
   function renderUpcoming(){
