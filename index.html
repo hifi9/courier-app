@@ -333,7 +333,7 @@ function courierApp(){
       const d=await rpc('c_poll',{t:TOKEN,p_lat:S.pos?S.pos[0]:null,p_lng:S.pos?S.pos[1]:null});
       $('#net').style.display='none';
       const prevActive=S.active;
-      S.me=d.me;S.active=d.active;S.offer=d.offer;S.stops=d.stops||[];S.today=d.today;S.upcoming=d.upcoming||[];
+      S.me=d.me;S.active=d.active;S.offer=d.offer;S.stops=d.stops||[];S.today=d.today;S.upcoming=d.upcoming||[];S.notice=d.notice||null;
       if(prevActive&&!S.active&&!S.justDelivered)toast('המשלוח בוטל או הסתיים');
       S.justDelivered=false;
       render();
@@ -349,7 +349,7 @@ function courierApp(){
     $('#status').textContent=$('#status2').textContent=on?'מחובר':'מנותק';
     $('#earnPill').textContent=ils(S.today.total);
     if(S.me){$('#meName').textContent=S.me.name;$('#avName').textContent=S.me.name.slice(0,1);}
-    const key=(S.active?S.active.id+S.active.status:(on?'on':'off'))+'|'+(S.stops||[]).map(x=>x.id.slice(0,6)+x.status).join(',')+'|'+(S.upcoming||[]).length+'|'+(S.pushOn?1:0);
+    const key=(S.active?S.active.id+S.active.status:(on?'on':'off'))+'|'+(S.stops||[]).map(x=>x.id.slice(0,6)+x.status).join(',')+'|'+(S.upcoming||[]).length+'|'+(S.pushOn?1:0)+'|'+(S.notice?S.notice.title:'');
     if(key!==S.viewKey){S.viewKey=key;renderSheet();}
     /* offer handling */
     const o=S.offer;
@@ -361,6 +361,10 @@ function courierApp(){
   function renderSheet(){
     const sh=$('#sheet');sh.innerHTML='';
     if(S.active){renderActive(sh);return;}
+    // a notice for all couriers (e.g. weekend closure); theme "winter" = snowy card
+    if(S.notice){const n=S.notice,w=n.theme==='winter';
+      const fl=w?Array.from({length:12},(_,i)=>`<i class="snowf" style="left:${(i*8.3+3)%100}%;animation-delay:${(i*0.7)%5}s;animation-duration:${6+(i%4)}s;font-size:${10+(i%3)*4}px">❄</i>`).join(''):'';
+      sh.insertAdjacentHTML('beforeend',`<div style="position:relative;overflow:hidden;margin-bottom:12px;border-radius:18px;padding:18px;text-align:center;background:${w?'#0f2a47':'#fff7ed'};color:${w?'#fff':'#9a3412'};border:1.5px solid ${w?'#1e4a7a':'#fed7aa'}">${fl}${w?'<div style="position:relative;font-size:30px;line-height:1">☃️🎄</div>':''}<div style="position:relative;font-weight:900;font-size:18px;margin-top:6px">${esc(n.title||'')}</div><div style="position:relative;font-size:14px;margin-top:4px;color:${w?'#dbeafe':'#7c2d12'}">${esc(n.msg||'')}</div></div>`);}
     if(pushOK()&&!S.pushOn){
       const bb=document.createElement('button');bb.className='b dark';bb.style.cssText='width:100%;height:52px;margin-bottom:12px;font-size:17px;background:#fff;color:var(--ink);box-shadow:0 4px 14px #0006';
       bb.textContent=Notification.permission==='denied'?'🔕 התראות חסומות · פתח הגדרות האתר ואשר':'🔔 הפעל התראות · לקבל הזמנות גם כשהאפליקציה סגורה';
