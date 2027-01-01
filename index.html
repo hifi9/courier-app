@@ -370,6 +370,9 @@ function courierApp(){
       bb.textContent=Notification.permission==='denied'?'🔕 התראות חסומות · פתח הגדרות האתר ואשר':'🔔 הפעל התראות · לקבל הזמנות גם כשהאפליקציה סגורה';
       bb.onclick=async()=>{unlockAudio();const ok=await enablePush(true);S.pushOn=ok;if(ok){toast('התראות הופעלו');S.viewKey=null;render();}else toast(pushErr||'לא הצלחתי להפעיל התראות',true);bb.textContent='⚠️ '+(pushErr||'שגיאה')+' · נסה שוב';};
       sh.appendChild(bb);
+    }else if(!S.pushOn&&IS_IOS&&!STANDALONE()){
+      // iPhone in Safari: no push at all until the app is on the home screen, so say so instead of showing nothing
+      sh.insertAdjacentHTML('beforeend','<div style="margin-bottom:12px;border-radius:16px;padding:14px 16px;background:#fff;color:var(--ink);font-size:15px;line-height:1.55;box-shadow:0 4px 14px #0006"><div style="font-weight:900;font-size:17px;margin-bottom:4px">🔔 כדי שהזמנות יצלצלו באייפון</div>צריך להתקין את האפליקציה למסך הבית ולפתוח אותה משם. אחרי זה יופיע כאן כפתור להפעלת התראות.<div style="margin-top:8px">'+installHTML()+'</div></div>');
     }
     if(S.me&&S.me.is_online){
       sh.insertAdjacentHTML('beforeend','<div class="waiting"><span class="spin"></span>ממתין להזמנות · המסך יישאר דלוק</div>');
